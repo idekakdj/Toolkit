@@ -19,8 +19,8 @@
       ],
       "fixAvailable": {
         "name": "electron-builder",
-        "version": "25.1.8",
-        "isSemVerMajor": true
+        "version": "26.18.1",
+        "isSemVerMajor": false
       }
     },
     "@electron/universal": {
@@ -28,7 +28,8 @@
       "severity": "moderate",
       "isDirect": false,
       "via": [
-        "@electron/asar"
+        "@electron/asar",
+        "minimatch"
       ],
       "effects": [
         "app-builder-lib"
@@ -39,8 +40,8 @@
       ],
       "fixAvailable": {
         "name": "electron-builder",
-        "version": "25.1.8",
-        "isSemVerMajor": true
+        "version": "26.18.1",
+        "isSemVerMajor": false
       }
     },
     "app-builder-lib": {
@@ -51,121 +52,62 @@
         "@electron/asar",
         "@electron/universal",
         "dmg-builder",
-        "electron-builder-squirrel-windows"
+        "electron-builder-squirrel-windows",
+        "minimatch"
       ],
       "effects": [
         "dmg-builder",
         "electron-builder",
         "electron-builder-squirrel-windows"
       ],
-      "range": "24.0.0-alpha.1 - 27.0.0-alpha.10",
+      "range": "26.0.0-alpha.0 - 27.0.0-alpha.10",
       "nodes": [
         "node_modules/app-builder-lib"
       ],
       "fixAvailable": {
         "name": "electron-builder",
-        "version": "25.1.8",
-        "isSemVerMajor": true
+        "version": "26.18.1",
+        "isSemVerMajor": false
       }
-    },
-    "cross-spawn": {
-      "name": "cross-spawn",
-      "severity": "critical",
-      "isDirect": false,
-      "via": [
-        {
-          "source": 1250823,
-          "name": "cross-spawn",
-          "dependency": "cross-spawn",
-          "title": "cross-spawn: Command injection on Windows when spawning batch files",
-          "url": "https://github.com/advisories/GHSA-ghv9-86vm-4v8m",
-          "severity": "critical",
-          "cwe": [
-            "CWE-78"
-          ],
-          "cvss": {
-            "score": 0,
-            "vectorString": null
-          },
-          "range": ">=7.0.0 <7.1.0"
-        },
-        {
-          "source": 1251546,
-          "name": "cross-spawn",
-          "dependency": "cross-spawn",
-          "title": "cross-spawn: Argument injection on Windows via backslashes before a double quote",
-          "url": "https://github.com/advisories/GHSA-m6qr-m48x-3xhh",
-          "severity": "high",
-          "cwe": [
-            "CWE-88"
-          ],
-          "cvss": {
-            "score": 0,
-            "vectorString": null
-          },
-          "range": ">=7.0.4 <7.1.0"
-        },
-        {
-          "source": 1251581,
-          "name": "cross-spawn",
-          "dependency": "cross-spawn",
-          "title": "cross-spawn: Command injection on Windows when the command is not a plain program name or path",
-          "url": "https://github.com/advisories/GHSA-w3gc-668g-rf8f",
-          "severity": "high",
-          "cwe": [
-            "CWE-78"
-          ],
-          "cvss": {
-            "score": 8.1,
-            "vectorString": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H"
-          },
-          "range": ">=7.0.0 <7.1.1"
-        }
-      ],
-      "effects": [],
-      "range": "7.0.0 - 7.1.0",
-      "nodes": [
-        "node_modules/cross-spawn"
-      ],
-      "fixAvailable": true
     },
     "dmg-builder": {
       "name": "dmg-builder",
-      "severity": "moderate",
+      "severity": "low",
       "isDirect": false,
       "via": [
         "app-builder-lib"
       ],
       "effects": [
+        "app-builder-lib",
         "electron-builder"
       ],
-      "range": "26.0.0-alpha.0 - 27.0.0-alpha.10",
+      "range": "26.18.0",
       "nodes": [
         "node_modules/dmg-builder"
       ],
       "fixAvailable": {
         "name": "electron-builder",
-        "version": "25.1.8",
-        "isSemVerMajor": true
+        "version": "26.18.1",
+        "isSemVerMajor": false
       }
     },
     "electron-builder": {
       "name": "electron-builder",
-      "severity": "moderate",
+      "severity": "low",
       "isDirect": true,
       "via": [
         "app-builder-lib",
         "dmg-builder"
       ],
       "effects": [],
-      "range": "19.25.0 || 26.0.0-alpha.0 - 27.0.0-alpha.10",
+      "range": "19.25.0 || 26.18.0",
       "nodes": [
         "node_modules/electron-builder"
       ],
       "fixAvailable": {
         "name": "electron-builder",
-        "version": "25.1.8",
-        "isSemVerMajor": true
+        "version": "26.18.1",
+        "isSemVerMajor": false
       }
     },
     "electron-builder-squirrel-windows": {
@@ -177,7 +119,7 @@
         "electron-winstaller"
       ],
       "effects": [],
-      "range": "26.0.0-alpha.0 - 27.0.0-alpha.10",
+      "range": "26.0.3 - 27.0.0-alpha.8",
       "nodes": [
         "node_modules/electron-builder-squirrel-windows"
       ],
@@ -233,8 +175,8 @@
       ],
       "fixAvailable": {
         "name": "electron-builder",
-        "version": "25.1.8",
-        "isSemVerMajor": true
+        "version": "26.18.1",
+        "isSemVerMajor": false
       }
     },
     "minimatch": {
@@ -259,12 +201,19 @@
           "range": ">=11.0.6 <=11.0.9"
         }
       ],
-      "effects": [],
+      "effects": [
+        "@electron/universal",
+        "app-builder-lib"
+      ],
       "range": "11.0.6 - 11.0.9",
       "nodes": [
         "node_modules/minimatch"
       ],
-      "fixAvailable": true
+      "fixAvailable": {
+        "name": "electron-builder",
+        "version": "26.18.1",
+        "isSemVerMajor": false
+      }
     },
     "rimraf": {
       "name": "rimraf",
@@ -574,22 +523,6 @@
           "range": ">=7.5.22 <8.0.0"
         },
         {
-          "source": 1251118,
-          "name": "tar",
-          "dependency": "tar",
-          "title": "node-tar: Non-finite PAX size (Infinity) bypasses validation, causing extraction entry loss and an uncaught exception when re-packing",
-          "url": "https://github.com/advisories/GHSA-ph3c-p786-j4rp",
-          "severity": "high",
-          "cwe": [
-            "CWE-1284"
-          ],
-          "cvss": {
-            "score": 0,
-            "vectorString": null
-          },
-          "range": ">=7.0.0 <7.5.24"
-        },
-        {
           "source": 1251319,
           "name": "tar",
           "dependency": "tar",
@@ -666,11 +599,11 @@
   "metadata": {
     "vulnerabilities": {
       "info": 0,
-      "low": 1,
-      "moderate": 10,
+      "low": 3,
+      "moderate": 8,
       "high": 1,
-      "critical": 1,
-      "total": 13
+      "critical": 0,
+      "total": 12
     },
     "dependencies": {
       "prod": 77,

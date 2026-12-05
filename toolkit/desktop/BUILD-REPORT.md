@@ -1,7 +1,13 @@
 # Windows desktop build verification
 
 **Current release: 1.8.0** (2026-12-05). Built `dist/Toolkit-Setup-1.8.0-x64.exe` (Electron 45.4.1,
-Express 5.3.0; SHA-256 in `dist/SHA256SUMS.txt`; npm audit 0 vulnerabilities). Installed on the user's PC
+Express 5.3.0; SHA-256 in `dist/SHA256SUMS.txt`). Audit: the shipped app's dependencies have 0
+vulnerabilities (`npm audit --omit=dev`, also enforced in CI). The build tools do not: after the build, new
+advisories appeared in electron-builder's dependency chain. A non-breaking `npm audit fix` cleared the
+critical `cross-spawn` one; 12 remain in build tools only (`tar` high; `glob`/`@electron/asar` chain
+moderate; `minimatch` low, held at 11.0.9 by this package's own override) and are recorded in
+`dependency-audit.json`. None of these packages is inside the installer. Open follow-up: update the
+overrides and electron-builder, then rebuild and re-probe. Installed on the user's PC
 2026-12-05 (silent in-place update while the app was closed; re-probed after install; live database hash
 unchanged).
 
