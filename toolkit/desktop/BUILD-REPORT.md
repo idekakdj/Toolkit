@@ -1,6 +1,20 @@
 # Windows desktop build verification
 
-**Current release: 1.7.0** (2026-11-25). Built `dist/Toolkit-Setup-1.7.0-x64.exe` (Electron 45.4.1,
+**Current release: 1.8.0** (2026-12-05). Built `dist/Toolkit-Setup-1.8.0-x64.exe` (Electron 45.4.1,
+Express 5.3.0; SHA-256 in `dist/SHA256SUMS.txt`; npm audit 0 vulnerabilities). Installed on the user's PC
+2026-12-05 (silent in-place update while the app was closed; re-probed after install; live database hash
+unchanged).
+
+What changed in 1.8.0: Placeholder can take several files at once and combine them into one PDF (images as
+one page each, fitted or on A4 / US Letter; text files as text pages; unsupported files listed as skipped),
+with drag-to-reorder (grip on touch screens) and up/down buttons, add/remove, quality and file name. Also
+the Express 5 and nodemailer 10.6.1 updates. Verified on the packaged and the installed app with disposable
+profiles over CDP and the main-process inspector: security headers; sign-up; the shell with its default
+Placeholder tab; three files dropped, reordered and combined into a 3-page PDF whose pages come out in the
+chosen order and sizes; the 112-picture library; access tokens (and their refusal on account routes); and
+close-to-tray / Quit. No `.env`, database, mail settings, tests or MCP server files are packaged.
+
+**Previous release: 1.7.0** (2026-11-25). Built `dist/Toolkit-Setup-1.7.0-x64.exe` (Electron 45.4.1,
 electron-builder 26.18.0; SHA-256 in `dist/SHA256SUMS.txt`; npm audit 0 vulnerabilities). Installed on the
 user's PC 2026-11-25 (silent in-place update while the app was closed; re-probed after install; live
 database hash unchanged).
