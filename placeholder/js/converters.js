@@ -142,7 +142,7 @@
     }
     if (head.some(b => b === 0 || b < 9 || (b > 13 && b < 32))) text = null;
     if (text !== null) {
-      const t = text.replace(/^﻿/, '').trimStart();
+      const t = text.replace(/^\uFEFF/, '').trimStart();
       if (ext === 'svg' || /^(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)?(<!DOCTYPE[^>]*>\s*)?<svg[\s>]/i.test(t)) return make('svg', 'image', true);
       if (ext === 'json' || ((t[0] === '{' || t[0] === '[') && ext !== 'js')) {
         if (ext === 'json') return make('json', 'data', true);
@@ -629,7 +629,7 @@
   }
 
   async function textForPdf(file, det) {
-    const raw = (await file.text()).replace(/^﻿/, '');
+    const raw = (await file.text()).replace(/^\uFEFF/, '');
     if (det.id !== 'html') return raw;
     const doc = new DOMParser().parseFromString(raw, 'text/html');
     return (doc.body ? doc.body.textContent : '').replace(/\n{3,}/g, '\n\n').trim();
