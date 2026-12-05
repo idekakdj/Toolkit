@@ -6,6 +6,8 @@ class Element {
   setAttribute(name, value) { this[name] = value; }
   focus() { this.focused = true; }
   contains(el) { return el === this || this.children.includes(el); }
+  querySelectorAll() { return []; }
+  querySelector() { return null; }
 }
 const els = {}, pending = new Map(), timers = [];
 let finishConversion, runs = 0, created = 0, lastOptions;

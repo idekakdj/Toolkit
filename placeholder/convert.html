@@ -50,9 +50,9 @@
             <path d="M12 16V4m0 0 4.5 4.5M12 4 7.5 8.5"/><path d="M4 16.5V19a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-2.5"/>
           </svg>
         </div>
-        <h2>Drop a file here</h2>
+        <h2>Drop files here</h2>
         <p>or <button type="button" id="browseBtn" class="browse-btn">click to browse</button> — any image, audio, video, document or data file</p>
-        <p class="dz-hint">Files are converted locally and never leave your device.</p>
+        <p class="dz-hint">Choose several images or text files to combine them into one PDF. Files are converted locally and never leave your device.</p>
 
         <!-- Import a design straight from another Toolkit app -->
         <div class="dz-import" id="dzImport">
@@ -68,7 +68,7 @@
           </div>
         </div>
       </div>
-      <input type="file" id="fileInput" hidden>
+      <input type="file" id="fileInput" multiple hidden>
 
       <!-- Step 2: file + options -->
       <div id="workspace" class="hidden">
@@ -118,6 +118,56 @@
         </div>
 
 
+      </div>
+
+      <!-- Step 2 (several files): combine into one PDF -->
+      <div id="multiView" class="hidden">
+        <div class="multi-head">
+          <h2 id="multiTitle">Combine into one PDF</h2>
+          <p class="multi-sub">Pages follow this order. Images become one page each; text files are laid out as text pages.</p>
+        </div>
+        <ol class="multi-list" id="multiList" aria-labelledby="multiTitle"></ol>
+        <p class="multi-skipped hidden" id="multiSkipped"></p>
+
+        <div class="controls">
+          <div class="control">
+            <label for="pageSizeSelect">Page size</label>
+            <div class="select-wrap">
+              <select id="pageSizeSelect">
+                <option value="fit">Fit each page to its image</option>
+                <option value="a4">A4</option>
+                <option value="letter">US Letter</option>
+              </select>
+            </div>
+          </div>
+          <div class="control">
+            <label for="multiQuality">Image quality</label>
+            <div class="select-wrap">
+              <select id="multiQuality">
+                <option value="0.92">High (larger file)</option>
+                <option value="0.8">Medium</option>
+                <option value="0.6">Small file</option>
+              </select>
+            </div>
+          </div>
+          <div class="control">
+            <label for="pdfName">File name</label>
+            <div class="name-row">
+              <input id="pdfName" type="text" maxlength="80" value="combined" spellcheck="false" autocomplete="off">
+              <span class="name-ext">.pdf</span>
+            </div>
+          </div>
+          <div class="multi-actions">
+            <button type="button" class="btn btn-ghost" id="addMoreBtn">Add more files</button>
+            <button type="button" class="btn btn-ghost" id="clearMultiBtn">Start over</button>
+          </div>
+          <button type="button" class="btn btn-primary btn-lg convert-btn" id="combineBtn">Combine into one PDF</button>
+        </div>
+
+        <div class="status hidden" id="multiStatus" role="status">
+          <div class="spinner"></div>
+          <span id="multiStatusText">Combining…</span>
+        </div>
       </div>
 
       <div class="error-box hidden" id="errorBox" role="alert"></div>

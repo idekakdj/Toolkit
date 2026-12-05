@@ -224,6 +224,13 @@
     };
     const width = requested(opts.width), height = requested(opts.height);
     let w = width ?? naturalW, h = height ?? naturalH;
+    // maxSide (used when combining files into a PDF) only ever shrinks: big photos fit the
+    // pixel limits instead of failing, small images keep their size.
+    if (!width && !height && opts.maxSide && Math.max(naturalW, naturalH) > opts.maxSide) {
+      const scale = opts.maxSide / Math.max(naturalW, naturalH);
+      w = Math.max(1, Math.round(naturalW * scale));
+      h = Math.max(1, Math.round(naturalH * scale));
+    }
     if ((width || height) && opts.keepAspect !== false) {
       const scale = Math.min(width ? width / naturalW : Infinity, height ? height / naturalH : Infinity);
       w = Math.max(1, Math.round(naturalW * scale));
@@ -604,6 +611,105 @@
   }
 
   /* ============================================================
+     MULTI-FILE → ONE PDF
+     combineToPDF([{ file, det }], { pageSize, quality }, onProgress) → Blob
+     Images become one page each; text-type files are laid out as text pages.
+     ============================================================ */
+
+  const COMBINE_LIMITS = { maxFiles: 100, maxTotalBytes: 300 * 1024 * 1024 };
+  const PAGE_SIZES = { a4: [595.28, 841.89], letter: [612, 792] };
+  const COMBINE_TEXT_IDS = ['txt', 'md', 'html', 'csv', 'tsv', 'json', 'xml', 'yaml'];
+
+  // How a detected file can go into a combined PDF: 'image', 'text', or null (not supported).
+  function combineKind(det) {
+    if (!det) return null;
+    if (det.category === 'image') return 'image';
+    if (det.isText && COMBINE_TEXT_IDS.includes(det.id)) return 'text';
+    return null;
+  }
+
+  async function textForPdf(file, det) {
+    const raw = (await file.text()).replace(/^﻿/, '');
+    if (det.id !== 'html') return raw;
+    const doc = new DOMParser().parseFromString(raw, 'text/html');
+    return (doc.body ? doc.body.textContent : '').replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  async function combineToPDF(entries, opts = {}, onProgress) {
+    const jsPDF = libs.jspdf();
+    if (!jsPDF) throw new Error('The PDF library did not load. Reload the page and try again.');
+    if (!Array.isArray(entries) || entries.length === 0) throw new Error('Add at least one image or text file.');
+    if (entries.length > COMBINE_LIMITS.maxFiles) throw new Error('You can combine at most ' + COMBINE_LIMITS.maxFiles + ' files at once.');
+    const pageSize = ['fit', 'a4', 'letter'].includes(opts.pageSize) ? opts.pageSize : 'fit';
+    const q = Number(opts.quality);
+    const quality = Number.isFinite(q) ? Math.min(1, Math.max(0.1, q)) : 0.9;
+    const textPage = PAGE_SIZES[pageSize === 'letter' ? 'letter' : 'a4'];
+    const margin = 36, textMargin = 56, lineH = 15.5;
+    let pdf = null;
+
+    // The document is created with its first page, so the first page gets the right size too.
+    const newPage = (w, h) => {
+      const orientation = w > h ? 'landscape' : 'portrait';
+      if (!pdf) pdf = new jsPDF({ unit: 'pt', format: [w, h], orientation });
+      else pdf.addPage([w, h], orientation);
+    };
+
+    const addImage = async (file, det) => {
+      const canvas = await fileToCanvas(file, det, { flatten: true, maxSide: pageSize === 'fit' ? 4000 : 2480 });
+      try {
+        const data = canvas.toDataURL('image/jpeg', quality);
+        if (pageSize === 'fit') {
+          const w = canvas.width * 0.75, h = canvas.height * 0.75;   // 96 dpi px → pt
+          newPage(w, h);
+          pdf.addImage(data, 'JPEG', 0, 0, w, h);
+        } else {
+          let [pw, ph] = PAGE_SIZES[pageSize];
+          if (canvas.width > canvas.height) [pw, ph] = [ph, pw];
+          newPage(pw, ph);
+          const s = Math.min((pw - margin * 2) / canvas.width, (ph - margin * 2) / canvas.height);
+          const w = canvas.width * s, h = canvas.height * s;
+          pdf.addImage(data, 'JPEG', (pw - w) / 2, (ph - h) / 2, w, h);
+        }
+      } finally {
+        canvas.width = canvas.height = 0;   // release the pixels before the next file
+      }
+    };
+
+    const addText = async (file, det) => {
+      const [pw, ph] = textPage;
+      const text = await textForPdf(file, det);
+      newPage(pw, ph);
+      let y = textMargin;
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(14);
+      for (const line of pdf.splitTextToSize(file.name, pw - textMargin * 2)) { pdf.text(line, textMargin, y); y += 20; }
+      y += 6;
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(11);
+      const lines = pdf.splitTextToSize(text.replace(/\t/g, '    ') || '(empty file)', pw - textMargin * 2);
+      for (const line of lines) {
+        if (y > ph - textMargin) { newPage(pw, ph); y = textMargin; }
+        pdf.text(line, textMargin, y);
+        y += lineH;
+      }
+    };
+
+    for (let i = 0; i < entries.length; i++) {
+      const { file, det } = entries[i];
+      const kind = combineKind(det);
+      if (!kind) throw new Error(file.name + ' cannot be added to a PDF.');
+      if (onProgress) await onProgress(i, entries.length, file);
+      try {
+        if (kind === 'image') await addImage(file, det);
+        else await addText(file, det);
+      } catch (err) {
+        throw new Error(file.name + ': ' + (err && err.message ? err.message : 'could not be added.'));
+      }
+    }
+    return pdf.output('blob');
+  }
+
+  /* ============================================================
      CONVERSION REGISTRY
      getConversions(det) → [{ id, label, ext, mimeHint, needsQuality, hint, run }]
      run(file, det, opts) → Blob   (opts.quality ∈ [0.1, 1])
@@ -919,5 +1025,8 @@
     getConversions,
     formatBytes,
     baseName,
+    combineKind,
+    combineToPDF,
+    COMBINE_LIMITS,
   };
 })();

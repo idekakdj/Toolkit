@@ -32,6 +32,7 @@ const suites = [
   ['placeholder/tests/regression.cjs'],
   ['placeholder/tests/ui-regression.cjs'],
   ['placeholder/tests/resize.cjs'],
+  ['placeholder/tests/combine.cjs'],
 ];
 let failed = false;
 for (const args of suites) {

@@ -303,3 +303,72 @@ select option { background: #0b0b1c; color: var(--ink); }
 
 /* The logo is a label, not a link: only the Toolkit link navigates (home). */
 span.logo { cursor: default; }
+
+/* ---------- several files: combine into one PDF ---------- */
+.multi-head { margin-bottom: 14px; }
+.multi-head h2 { font-family: var(--font-display); font-size: 1.25rem; margin: 0 0 4px; }
+.multi-sub { color: var(--muted); font-size: 0.88rem; margin: 0; }
+.multi-list {
+  list-style: none; margin: 0 0 14px; padding: 0;
+  display: grid; gap: 8px; max-height: 360px; overflow-y: auto;
+  counter-reset: page;
+}
+.multi-item {
+  display: flex; align-items: center; gap: 12px;
+  background: var(--glass); border: 1px solid var(--line);
+  border-radius: 12px; padding: 10px 12px;
+  counter-increment: page;
+}
+.multi-item { cursor: grab; user-select: none; -webkit-user-select: none; transition: border-color 0.2s, box-shadow 0.2s; }
+.multi-item.dragging { cursor: grabbing; border-color: rgba(167, 139, 250, 0.7); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45); background: rgba(99, 60, 245, 0.16); position: relative; z-index: 1; }
+.multi-list.is-sorting { cursor: grabbing; }
+.multi-item.just-moved { border-color: rgba(167, 139, 250, 0.55); }
+.drag-handle {
+  flex: none; width: 22px; height: 32px; display: grid; place-items: center;
+  color: var(--faint); font-size: 1.15rem; font-weight: 700; letter-spacing: -3px; line-height: 1;
+  border-radius: 6px; cursor: grab; touch-action: none;
+}
+.multi-item:hover .drag-handle { background: rgba(167, 139, 250, 0.1); }
+.multi-item:hover .drag-handle { color: var(--muted); }
+.multi-item::before {
+  content: counter(page); flex: none; width: 22px; text-align: right;
+  color: var(--faint); font-size: 0.8rem; font-variant-numeric: tabular-nums;
+}
+.multi-badge {
+  width: 40px; height: 40px; flex: none; border-radius: 10px;
+  background: var(--grad); color: #fff;
+  display: grid; place-items: center;
+  font-family: var(--font-display); font-weight: 700; font-size: 0.66rem; letter-spacing: 0.02em;
+}
+.multi-info { min-width: 0; flex: 1; }
+.multi-name { font-weight: 600; font-size: 0.92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.multi-sub-line { font-size: 0.78rem; color: var(--muted); }
+.multi-item-actions { display: flex; gap: 6px; flex: none; }
+.multi-icon-btn {
+  width: 32px; height: 32px; border-radius: 9px;
+  background: transparent; border: 1px solid var(--line);
+  color: var(--muted); font-size: 0.95rem; line-height: 1; cursor: pointer;
+  transition: border-color 0.2s, color 0.2s, background 0.2s;
+}
+.multi-icon-btn:hover:not(:disabled) { border-color: rgba(167, 139, 250, 0.55); color: var(--ink); }
+.multi-icon-btn.remove-item:hover:not(:disabled) { border-color: rgba(248, 113, 113, 0.5); color: #fca5a5; background: rgba(248, 113, 113, 0.08); }
+.multi-icon-btn:disabled { opacity: 0.35; cursor: default; }
+.multi-icon-btn:focus-visible { outline: 2px solid #a78bfa; outline-offset: 2px; }
+.multi-skipped {
+  font-size: 0.84rem; color: #fcd34d;
+  background: rgba(250, 204, 21, 0.08); border: 1px solid rgba(250, 204, 21, 0.25);
+  border-radius: 10px; padding: 10px 14px; margin: 0 0 14px;
+}
+.multi-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.name-row { display: flex; align-items: center; gap: 8px; }
+.name-row input {
+  flex: 1; min-width: 0; background: rgba(10, 10, 26, 0.85); color: var(--ink);
+  border: 1px solid var(--line-strong); border-radius: 12px;
+  padding: 13px 16px; font: inherit; font-size: 0.95rem;
+}
+.name-row input:focus { border-color: rgba(167, 139, 250, 0.55); outline: none; }
+.name-ext { color: var(--muted); font-size: 0.95rem; }
+@media (max-width: 520px) {
+  .multi-item { flex-wrap: wrap; }
+  .multi-item-actions { width: 100%; justify-content: flex-end; }
+}

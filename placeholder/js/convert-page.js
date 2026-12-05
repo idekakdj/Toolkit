@@ -33,6 +33,17 @@
   const resultSize = document.getElementById('resultSize');
   const downloadBtn = document.getElementById('downloadBtn');
   const againBtn = document.getElementById('againBtn');
+  const multiView = document.getElementById('multiView');
+  const multiList = document.getElementById('multiList');
+  const multiSkipped = document.getElementById('multiSkipped');
+  const pageSizeSelect = document.getElementById('pageSizeSelect');
+  const multiQuality = document.getElementById('multiQuality');
+  const pdfName = document.getElementById('pdfName');
+  const addMoreBtn = document.getElementById('addMoreBtn');
+  const clearMultiBtn = document.getElementById('clearMultiBtn');
+  const combineBtn = document.getElementById('combineBtn');
+  const multiStatus = document.getElementById('multiStatus');
+  const multiStatusText = document.getElementById('multiStatusText');
 
   let revision = 0;
   let busy = false;
@@ -40,6 +51,9 @@
   let currentDet = null;
   let conversions = [];
   let downloadUrl = null;
+  let batch = [];          // files being combined into one PDF: { file, det, kind }
+  let skipped = [];        // names of chosen files that cannot go into a PDF
+  let appendNext = false;  // the next file pick adds to the batch instead of replacing it
 
   const show = (el) => el.classList.remove('hidden');
   const hide = (el) => el.classList.add('hidden');
@@ -70,10 +84,16 @@
     currentFile = null;
     currentDet = null;
     conversions = [];
+    batch = [];
+    skipped = [];
+    appendNext = false;
     if (downloadUrl) { URL.revokeObjectURL(downloadUrl); downloadUrl = null; }
     fileInput.value = '';
     clearError();
     hide(workspace);
+    hide(multiView);
+    hide(multiStatus);
+    lockMulti(false);
     hide(resultView);
     hide(statusEl);
     show(dropzone);
@@ -130,6 +150,9 @@
     }
 
     if (token !== revision) return;
+    batch = [];
+    skipped = [];
+    hide(multiView);
     currentFile = file;
     currentDet = det;
     conversions = E.getConversions(det);
@@ -226,10 +249,265 @@
     }
   }
 
+  /* ---------------- several files → one PDF ---------------- */
+
+  const KIND_LABEL = { image: 'Image · one page', text: 'Text pages' };
+
+  function lockMulti(locked) {
+    [pageSizeSelect, multiQuality, pdfName, addMoreBtn, clearMultiBtn, combineBtn].forEach((el) => { el.disabled = locked; });
+    multiList.querySelectorAll('button').forEach((b) => { b.disabled = locked; });
+    if (!locked) renderMoveState();
+  }
+
+  function renderMoveState() {
+    multiList.querySelectorAll('.multi-item').forEach((li, i) => {
+      li.querySelector('.move-up').disabled = i === 0;
+      li.querySelector('.move-down').disabled = i === batch.length - 1;
+    });
+  }
+
+  function iconButton(cls, label, glyph, onClick) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'multi-icon-btn ' + cls;
+    b.setAttribute('aria-label', label);
+    b.title = label;
+    b.textContent = glyph;
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  function renderBatch(focusIndex, focusCls) {
+    multiList.textContent = '';
+    batch.forEach((entry, i) => {
+      const li = document.createElement('li');
+      li.className = 'multi-item';
+      li.dataset.index = String(i);
+      const grip = document.createElement('span');
+      grip.className = 'drag-handle';
+      grip.title = 'Drag to reorder';
+      grip.setAttribute('aria-hidden', 'true');
+      grip.textContent = '⋮⋮';
+      li.addEventListener('pointerdown', (e) => startDrag(e, li));
+      const badge = document.createElement('span');
+      badge.className = 'multi-badge';
+      badge.textContent = String(entry.det.id === 'binary' ? 'file' : entry.det.id).toUpperCase().slice(0, 4);
+      const info = document.createElement('div');
+      info.className = 'multi-info';
+      const name = document.createElement('div');
+      name.className = 'multi-name';
+      name.textContent = entry.file.name;
+      const sub = document.createElement('div');
+      sub.className = 'multi-sub-line';
+      sub.textContent = E.formatBytes(entry.file.size) + ' · ' + KIND_LABEL[entry.kind];
+      info.append(name, sub);
+      const actions = document.createElement('div');
+      actions.className = 'multi-item-actions';
+      actions.append(
+        iconButton('move-up', 'Move ' + entry.file.name + ' up', '↑', () => moveItem(i, -1, 'move-up')),
+        iconButton('move-down', 'Move ' + entry.file.name + ' down', '↓', () => moveItem(i, 1, 'move-down')),
+        iconButton('remove-item', 'Remove ' + entry.file.name, '✕', () => removeItem(i)),
+      );
+      li.append(grip, badge, info, actions);
+      multiList.appendChild(li);
+    });
+    renderMoveState();
+    if (skipped.length) {
+      multiSkipped.textContent = 'Skipped (these can’t go into a PDF): ' + skipped.join(', ');
+      show(multiSkipped);
+    } else {
+      hide(multiSkipped);
+    }
+    combineBtn.disabled = batch.length === 0;
+    combineBtn.textContent = batch.length === 1 ? 'Make a PDF' : 'Combine ' + batch.length + ' files into one PDF';
+    if (focusIndex !== undefined) {
+      const row = multiList.children[Math.max(0, Math.min(focusIndex, batch.length - 1))];
+      const target = row && (row.querySelector('.' + focusCls + ':not(:disabled)') || row.querySelector('button:not(:disabled)'));
+      (target || combineBtn).focus();
+    }
+  }
+
+  // Drag a row to a new position: anywhere on the row with a mouse, by the grip on touch screens
+  // (so the list can still be scrolled with a finger). The ↑/↓ buttons do the same from the keyboard.
+  function startDrag(e, li) {
+    if (busy || e.button !== 0 || e.target.closest('button')) return;
+    if (e.pointerType !== 'mouse' && !e.target.closest('.drag-handle')) return;
+    e.preventDefault();
+    const pid = e.pointerId;
+    const from = Number(li.dataset.index);
+    const startY = e.clientY;
+    let dragging = false;
+    const move = (ev) => {
+      if (ev.pointerId !== pid) return;
+      if (!dragging) {
+        if (Math.abs(ev.clientY - startY) < 4) return;
+        dragging = true;
+        li.classList.add('dragging');
+        multiList.classList.add('is-sorting');
+      }
+      let before = null;
+      for (const other of multiList.children) {
+        if (other === li) continue;
+        const r = other.getBoundingClientRect();
+        if (ev.clientY < r.top + r.height / 2) { before = other; break; }
+      }
+      if (before !== li.nextElementSibling) multiList.insertBefore(li, before);
+      const box = multiList.getBoundingClientRect();
+      if (ev.clientY < box.top + 28) multiList.scrollTop -= 14;
+      else if (ev.clientY > box.bottom - 28) multiList.scrollTop += 14;
+    };
+    const end = (ev) => {
+      if (ev.pointerId !== pid) return;
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      if (ev.type === 'pointerup') move(ev);   // a fast drag may arrive as a single jump
+      if (!dragging) return;
+      li.classList.remove('dragging');
+      multiList.classList.remove('is-sorting');
+      const order = Array.from(multiList.children, (row) => Number(row.dataset.index));
+      const to = order.indexOf(from);
+      batch = order.map((i) => batch[i]);
+      renderBatch();
+      const row = multiList.children[to];
+      if (row) row.classList.add('just-moved');
+    };
+    // Listen on the window: the pointer soon leaves the row it started on.
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+  }
+
+  function moveItem(i, delta, cls) {
+    const j = i + delta;
+    if (busy || j < 0 || j >= batch.length) return;
+    [batch[i], batch[j]] = [batch[j], batch[i]];
+    renderBatch(j, cls);
+  }
+
+  function removeItem(i) {
+    if (busy) return;
+    batch.splice(i, 1);
+    if (!batch.length && !skipped.length) { resetAll(); return; }
+    renderBatch(i, 'remove-item');
+  }
+
+  async function acceptMany(files, append) {
+    if (!files.length) return;
+    const token = ++revision;
+    busy = false;
+    clearError();
+    hide(resultView);
+    if (downloadUrl) { URL.revokeObjectURL(downloadUrl); downloadUrl = null; }
+    const limits = E.COMBINE_LIMITS;
+    const base = append ? batch.slice() : [];
+    const baseSkipped = append ? skipped.slice() : [];
+    if (base.length + files.length > limits.maxFiles) {
+      showError('You can combine at most ' + limits.maxFiles + ' files at once.');
+      return;
+    }
+    const total = base.reduce((s, e) => s + e.file.size, 0) + files.reduce((s, f) => s + f.size, 0);
+    if (total > limits.maxTotalBytes) {
+      showError('Those files add up to ' + E.formatBytes(total) + '. The limit is ' + E.formatBytes(limits.maxTotalBytes) + ' in total.');
+      return;
+    }
+    const added = [], newSkipped = [];
+    for (const file of files) {
+      let det = null;
+      try { det = await E.detectFile(file); } catch (e) { det = null; }
+      if (token !== revision) return;
+      const kind = det ? E.combineKind(det) : null;
+      if (kind) added.push({ file, det, kind }); else newSkipped.push(file.name);
+    }
+    batch = base.concat(added);
+    skipped = baseSkipped.concat(newSkipped);
+    currentFile = null;
+    currentDet = null;
+    conversions = [];
+    hide(dropzone);
+    hide(workspace);
+    hide(multiStatus);
+    show(multiView);
+    lockMulti(false);
+    renderBatch();
+    if (!batch.length) {
+      showError('None of these files can go into a PDF. Choose images or text files (TXT, Markdown, HTML, CSV, JSON, XML or YAML).');
+      addMoreBtn.focus();
+    } else {
+      combineBtn.focus();
+    }
+  }
+
+  // One file keeps the normal converter; several files (or "Add more files") go to the PDF combiner.
+  function acceptFiles(list) {
+    const files = Array.from(list || []);
+    const append = appendNext;
+    appendNext = false;
+    if (!files.length) return;
+    if (append || files.length > 1) acceptMany(files, append);
+    else acceptFile(files[0]);
+  }
+
+  function cleanPdfName(value) {
+    const name = String(value || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\.pdf$/i, '').trim().slice(0, 80);
+    return name || 'combined';
+  }
+
+  async function runCombine() {
+    if (!batch.length || busy) return;
+    const token = revision;
+    const name = cleanPdfName(pdfName.value);
+    const count = batch.length;
+    busy = true;
+    clearError();
+    lockMulti(true);
+    multiStatusText.textContent = 'Combining…';
+    show(multiStatus);
+    const started = performance.now();
+    try {
+      const blob = await E.combineToPDF(
+        batch.map((e) => ({ file: e.file, det: e.det })),
+        { pageSize: pageSizeSelect.value, quality: parseFloat(multiQuality.value) },
+        async (i, total, file) => {
+          if (token !== revision) throw new Error('Cancelled.');
+          multiStatusText.textContent = 'Adding ' + (i + 1) + ' of ' + total + ': ' + file.name + '…';
+          await new Promise((r) => setTimeout(r, 0));   // let the status paint between files
+        },
+      );
+      if (token !== revision) return;
+      busy = false;
+      lockMulti(false);
+      hide(multiStatus);
+      const secs = (performance.now() - started) / 1000;
+      if (downloadUrl) URL.revokeObjectURL(downloadUrl);
+      downloadUrl = URL.createObjectURL(blob);
+      downloadBtn.href = downloadUrl;
+      downloadBtn.setAttribute('download', name + '.pdf');
+      resultName.textContent = name + '.pdf';
+      resultSize.textContent = E.formatBytes(blob.size) + ' · ' + count + (count === 1 ? ' file' : ' files') + ' · done in ' + (secs < 0.1 ? 'under 0.1' : secs.toFixed(1)) + 's';
+      hide(multiView);
+      show(resultView);
+      downloadBtn.focus();
+    } catch (err) {
+      if (token !== revision) return;
+      busy = false;
+      lockMulti(false);
+      hide(multiStatus);
+      showError(err && err.message ? err.message : 'Combining the files failed unexpectedly.');
+    }
+  }
+
   /* ---------------- events ---------------- */
 
   dropzone.addEventListener('click', () => fileInput.click());
-  fileInput.addEventListener('change', () => acceptFile(fileInput.files[0]));
+  fileInput.addEventListener('change', () => {
+    const files = Array.from(fileInput.files || []);
+    fileInput.value = '';            // the File objects are kept; this lets the same file be picked again
+    acceptFiles(files);
+  });
+  addMoreBtn.addEventListener('click', () => { appendNext = true; fileInput.click(); });
+  clearMultiBtn.addEventListener('click', resetAll);
+  combineBtn.addEventListener('click', runCombine);
 
   ['dragenter', 'dragover'].forEach((evt) =>
     dropzone.addEventListener(evt, (e) => {
@@ -242,16 +520,20 @@
       dropzone.classList.remove('dragover');
     }));
   dropzone.addEventListener('drop', (e) => {
-    if (e.dataTransfer.files && e.dataTransfer.files.length) acceptFile(e.dataTransfer.files[0]);
+    if (e.dataTransfer.files && e.dataTransfer.files.length) acceptFiles(e.dataTransfer.files);
   });
 
-  // also accept drops anywhere on the page while the dropzone is visible
+  // also accept drops anywhere on the page while the dropzone is visible, and add to the
+  // list while combining files into a PDF
   document.addEventListener('dragover', (e) => e.preventDefault());
   document.addEventListener('drop', (e) => {
     e.preventDefault();
-    if (!dropzone.classList.contains('hidden') && !dropzone.contains(e.target) &&
-        e.dataTransfer.files && e.dataTransfer.files.length) {
-      acceptFile(e.dataTransfer.files[0]);
+    if (!e.dataTransfer.files || !e.dataTransfer.files.length) return;
+    if (!dropzone.classList.contains('hidden') && !dropzone.contains(e.target)) {
+      acceptFiles(e.dataTransfer.files);
+    } else if (!multiView.classList.contains('hidden') && !busy) {
+      appendNext = true;
+      acceptFiles(e.dataTransfer.files);
     }
   });
 
@@ -265,5 +547,5 @@
 
   // Allow companion scripts (e.g. design-import.js) to push a file into the
   // pipeline as if the user had dropped it.
-  window.PlaceholderConvert = { acceptFile, resetAll };
+  window.PlaceholderConvert = { acceptFile, acceptFiles, resetAll };
 })();
